@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Archie's Tracker</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/">
+      <span class="brand-mark" aria-hidden="true"></span>
+      Archie's Tracker
+    </a>
+    <nav class="nav">
+      <a href="#/week" data-nav="week">Week</a>
+      <a href="#/month" data-nav="month">Month</a>
+      <a href="#/dashboard" data-nav="dashboard">Dashboard</a>
+      <a href="#/routines" data-nav="routines">Routines</a>
+    </nav>
+  </header>
+  <main id="view" class="view" aria-live="polite"></main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
