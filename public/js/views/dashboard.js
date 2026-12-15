@@ -114,7 +114,7 @@ export async function renderDashboard(el) {
     <div class="panels">
       <section class="panel">
         <h2>Daily completion · last 30 days</h2>
-        <p class="panel-sub">Share of each day's tasks completed. Yellow bars are days with everything done.</p>
+        <p class="panel-sub">Share of each day's tasks completed. Red bars are days with everything done.</p>
         ${dailyChart(d.last30)}
       </section>
       <section class="panel">
