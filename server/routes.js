@@ -39,6 +39,24 @@ function needSchedule(kind, days) {
   return list;
 }
 
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+function needTime(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v !== 'string' || !TIME_RE.test(v)) throw new HttpError(400, 'time must be HH:MM');
+  return v;
+}
+// Reminder columns, with the time as 'HH:MM' (or null for an all-day reminder).
+const REMINDER_COLS = "id, title, day, to_char(at, 'HH24:MI') AS time";
+
+const ITEMS = ['task', 'reminder'];
+function needItem(v) {
+  if (v === undefined) return 'task';
+  if (!ITEMS.includes(v)) throw new HttpError(400, `item must be one of ${ITEMS.join(', ')}`);
+  return v;
+}
+// Routine columns for the API, with the reminder time as 'HH:MM' (or null).
+const ROUTINE_COLS = "id, title, kind, days, start_date, item, to_char(at, 'HH24:MI') AS time";
+
 const KIND_ORDER = { weekday: 0, weekend: 1, specific: 2 };
 
 function routineApplies(r, day) {
@@ -55,23 +73,31 @@ async function buildDays(from, to) {
   if (from > to) throw new HttpError(400, 'from must be on or before to');
   if (daysBetween(from, to) > MAX_RANGE_DAYS) throw new HttpError(400, 'date range too large');
 
-  const [routines, checks, adhoc] = await Promise.all([
+  const [routines, checks, adhoc, reminders] = await Promise.all([
     pool.query(
-      `SELECT * FROM routines
+      `SELECT *, to_char(at, 'HH24:MI') AS time FROM routines
         WHERE start_date <= $2 AND (end_date IS NULL OR end_date > $1)
         ORDER BY id`, [from, to]),
     pool.query('SELECT routine_id, day FROM routine_checks WHERE day BETWEEN $1 AND $2', [from, to]),
     pool.query('SELECT * FROM adhoc_tasks WHERE day BETWEEN $1 AND $2 ORDER BY id', [from, to]),
+    // All-day reminders first, then by time.
+    pool.query(
+      `SELECT ${REMINDER_COLS} FROM reminders WHERE day BETWEEN $1 AND $2
+        ORDER BY at NULLS FIRST, id`, [from, to]),
   ]);
 
   const sorted = routines.rows.sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.id - b.id);
   const checked = new Set(checks.rows.map((c) => `${c.routine_id}|${c.day}`));
-  const days = range(from, to).map((date) => ({ date, tasks: [] }));
+  const days = range(from, to).map((date) => ({ date, tasks: [], reminders: [] }));
   const byDate = new Map(days.map((d) => [d.date, d]));
 
   for (const day of days) {
     for (const r of sorted) {
       if (!routineApplies(r, day.date)) continue;
+      if (r.item === 'reminder') {
+        day.reminders.push({ type: 'routine', id: r.id, kind: r.kind, days: r.days, title: r.title, time: r.time });
+        continue;
+      }
       day.tasks.push({
         type: 'routine', id: r.id, kind: r.kind, days: r.days, title: r.title,
         done: checked.has(`${r.id}|${day.date}`),
@@ -81,6 +107,11 @@ async function buildDays(from, to) {
   for (const a of adhoc.rows) {
     byDate.get(a.day)?.tasks.push({ type: 'adhoc', id: a.id, kind: 'adhoc', title: a.title, done: a.done });
   }
+  for (const r of reminders.rows) {
+    byDate.get(r.day)?.reminders.push({ type: 'once', id: r.id, title: r.title, time: r.time });
+  }
+  // All-day reminders first, then by time (recurring before one-off at the same time).
+  for (const d of days) d.reminders.sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''));
   for (const d of days) {
     d.total = d.tasks.length;
     d.done = d.tasks.filter((t) => t.done).length;
@@ -101,9 +132,9 @@ api.get('/days', async (req, res) => {
 api.get('/routines', async (req, res) => {
   const today = needDate(req.query.today, 'today');
   const { rows } = await pool.query(
-    `SELECT id, title, kind, days, start_date FROM routines
+    `SELECT ${ROUTINE_COLS} FROM routines
       WHERE end_date IS NULL OR end_date > $1
-      ORDER BY id`, [today]);
+      ORDER BY item DESC, at NULLS FIRST, id`, [today]);
   res.json(rows);
 });
 
@@ -112,22 +143,28 @@ api.post('/routines', async (req, res) => {
   const kind = req.body.kind;
   const days = needSchedule(kind, req.body.days);
   const start = needDate(req.body.start_date, 'start_date');
+  const item = needItem(req.body.item);
+  const time = item === 'reminder' ? needTime(req.body.time) : null;
   const { rows } = await pool.query(
-    'INSERT INTO routines (title, kind, days, start_date) VALUES ($1, $2, $3, $4) RETURNING *',
-    [title, kind, days, start]);
+    `INSERT INTO routines (title, kind, days, start_date, item, at) VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING ${ROUTINE_COLS}`,
+    [title, kind, days, start, item, time]);
   res.status(201).json(rows[0]);
 });
 
 api.patch('/routines/:id', async (req, res) => {
   const id = needId(req.params.id);
-  const { rows: [current] } = await pool.query('SELECT * FROM routines WHERE id = $1', [id]);
+  const { rows: [current] } = await pool.query(`SELECT ${ROUTINE_COLS} FROM routines WHERE id = $1`, [id]);
   if (!current) throw new HttpError(404, 'routine not found');
   const title = req.body.title !== undefined ? needTitle(req.body.title) : current.title;
   const kind = req.body.kind ?? current.kind;
   const days = needSchedule(kind, req.body.days ?? current.days);
+  const time = current.item === 'reminder'
+    ? (req.body.time !== undefined ? needTime(req.body.time) : current.time)
+    : null;
   const { rows } = await pool.query(
-    'UPDATE routines SET title = $2, kind = $3, days = $4 WHERE id = $1 RETURNING *',
-    [id, title, kind, days]);
+    `UPDATE routines SET title = $2, kind = $3, days = $4, at = $5 WHERE id = $1 RETURNING ${ROUTINE_COLS}`,
+    [id, title, kind, days, time]);
   res.json(rows[0]);
 });
 
@@ -184,6 +221,36 @@ api.patch('/adhoc/:id', async (req, res) => {
 
 api.delete('/adhoc/:id', async (req, res) => {
   await pool.query('DELETE FROM adhoc_tasks WHERE id = $1', [needId(req.params.id)]);
+  res.status(204).end();
+});
+
+// ---------- Reminders ----------
+
+api.post('/reminders', async (req, res) => {
+  const title = needTitle(req.body.title);
+  const date = needDate(req.body.date, 'date');
+  const time = needTime(req.body.time);
+  const { rows } = await pool.query(
+    `INSERT INTO reminders (title, day, at) VALUES ($1, $2, $3) RETURNING ${REMINDER_COLS}`, [title, date, time]);
+  res.status(201).json(rows[0]);
+});
+
+api.patch('/reminders/:id', async (req, res) => {
+  const id = needId(req.params.id);
+  const sets = [];
+  const vals = [id];
+  if (req.body.title !== undefined) { vals.push(needTitle(req.body.title)); sets.push(`title = $${vals.length}`); }
+  if (req.body.date !== undefined) { vals.push(needDate(req.body.date, 'date')); sets.push(`day = $${vals.length}`); }
+  if (req.body.time !== undefined) { vals.push(needTime(req.body.time)); sets.push(`at = $${vals.length}`); }
+  if (!sets.length) throw new HttpError(400, 'nothing to update');
+  const { rows } = await pool.query(
+    `UPDATE reminders SET ${sets.join(', ')} WHERE id = $1 RETURNING ${REMINDER_COLS}`, vals);
+  if (!rows[0]) throw new HttpError(404, 'reminder not found');
+  res.json(rows[0]);
+});
+
+api.delete('/reminders/:id', async (req, res) => {
+  await pool.query('DELETE FROM reminders WHERE id = $1', [needId(req.params.id)]);
   res.status(204).end();
 });
 

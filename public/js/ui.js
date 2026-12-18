@@ -22,6 +22,12 @@ export function kindLabel(task) {
   return 'One-off';
 }
 
+// '14:30' -> '2:30 pm'
+export function timeLabel(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+}
+
 let toastTimer;
 export function toast(msg) {
   const el = document.getElementById('toast');

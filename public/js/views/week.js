@@ -2,7 +2,8 @@ import { api } from '../api.js';
 import {
   DAY_SHORT, addDays, dow, isWeekend, mondayOf, todayLocal, shortDate, monthName,
 } from '../dates.js';
-import { esc, progressBar, kindLabel, toast } from '../ui.js';
+import { esc, progressBar, kindLabel, toast, timeLabel } from '../ui.js';
+import { checkReminders, askNotifyPermission } from '../reminders.js';
 
 function weekTitle(monday) {
   const sunday = addDays(monday, 6);
@@ -24,6 +25,18 @@ function taskItem(t, date) {
     </li>`;
 }
 
+function reminderItem(r) {
+  const recurring = r.type === 'routine';
+  return `
+    <li class="reminder ${recurring ? 'recurring' : ''}">
+      <span class="bell" aria-hidden="true">🔔</span>
+      <span class="rtext">${r.time ? `<b>${timeLabel(r.time)}</b> ` : ''}${esc(r.title)}${recurring
+        ? `<span class="meta">${esc(kindLabel(r))}</span>` : ''}</span>
+      ${recurring ? '' : `<button class="del" title="Delete reminder" aria-label="Delete reminder ${esc(r.title)}"
+        data-action="delete-reminder" data-id="${r.id}">×</button>`}
+    </li>`;
+}
+
 function dayColumn(day, today) {
   const cls = ['day', isWeekend(day.date) && 'weekend', day.date === today && 'today'].filter(Boolean).join(' ');
   return `
@@ -36,11 +49,19 @@ function dayColumn(day, today) {
         ${progressBar(day.done, day.total)}
         <div class="day-count">${day.done} of ${day.total} done</div>
       </div>
+      ${day.reminders.length
+        ? `<ul class="reminders" aria-label="Reminders">${day.reminders.map(reminderItem).join('')}</ul>`
+        : ''}
       <ul class="tasks">
         ${day.tasks.length ? day.tasks.map((t) => taskItem(t, day.date)).join('') : '<li class="empty">Nothing planned</li>'}
       </ul>
-      <form class="add-form" data-date="${day.date}">
+      <form class="add-form" data-date="${day.date}" data-kind="task">
         <input name="title" placeholder="+ Add a task" aria-label="Add a one-off task for ${shortDate(day.date)}" autocomplete="off" maxlength="200">
+      </form>
+      <form class="add-form rem-form" data-date="${day.date}" data-kind="reminder">
+        <input name="title" placeholder="🔔 Add a reminder" aria-label="Add a reminder for ${shortDate(day.date)}" autocomplete="off" maxlength="200">
+        <input name="time" type="time" aria-label="Reminder time (optional)" title="Time (optional)">
+        <button class="rem-add" type="submit">Add</button>
       </form>
     </section>`;
 }
@@ -48,7 +69,7 @@ function dayColumn(day, today) {
 export async function renderWeek(el, param) {
   const today = todayLocal();
   const monday = mondayOf(param || today);
-  let focusDate = null;
+  let focus = null; // { date, kind } of the form to refocus after adding
 
   async function draw() {
     const days = await api.days(monday, addDays(monday, 6));
@@ -72,9 +93,9 @@ export async function renderWeek(el, param) {
       </div>
       <div class="week">${days.map((d) => dayColumn(d, today)).join('')}</div>`;
 
-    if (focusDate) {
-      el.querySelector(`form[data-date="${focusDate}"] input`)?.focus();
-      focusDate = null;
+    if (focus) {
+      el.querySelector(`form[data-date="${focus.date}"][data-kind="${focus.kind}"] input`)?.focus();
+      focus = null;
     } else if (monday === mondayOf(today)) {
       // When the columns scroll sideways (narrow screens), bring today into view.
       const week = el.querySelector('.week');
@@ -95,19 +116,31 @@ export async function renderWeek(el, param) {
   };
 
   el.onclick = async (e) => {
-    const btn = e.target.closest('[data-action="delete"]');
+    const btn = e.target.closest('[data-action="delete"], [data-action="delete-reminder"]');
     if (!btn) return;
-    try { await api.deleteAdhoc(btn.dataset.id); await draw(); } catch (err) { toast(err.message); }
+    try {
+      if (btn.dataset.action === 'delete') await api.deleteAdhoc(btn.dataset.id);
+      else await api.deleteReminder(btn.dataset.id);
+      await draw();
+    } catch (err) { toast(err.message); }
   };
 
   el.onsubmit = async (e) => {
     e.preventDefault();
     const form = e.target;
     const title = form.title.value.trim();
-    if (!title) return;
+    if (!title) { form.title.focus(); return; }
+    const { date, kind } = form.dataset;
     try {
-      await api.addAdhoc(title, form.dataset.date);
-      focusDate = form.dataset.date;
+      if (kind === 'reminder') {
+        const time = form.time.value || null;
+        if (time) askNotifyPermission();
+        await api.addReminder(title, date, time);
+        checkReminders();
+      } else {
+        await api.addAdhoc(title, date);
+      }
+      focus = { date, kind };
       await draw();
     } catch (err) { toast(err.message); }
   };

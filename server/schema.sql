@@ -31,3 +31,19 @@ CREATE TABLE IF NOT EXISTS adhoc_tasks (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS adhoc_tasks_day_idx ON adhoc_tasks (day);
+
+-- Reminders: notes for a day, optionally at a time. They are not tasks, so they
+-- have no done state and don't count towards progress or the dashboard.
+CREATE TABLE IF NOT EXISTS reminders (
+  id          SERIAL PRIMARY KEY,
+  title       TEXT        NOT NULL,
+  day         DATE        NOT NULL,
+  at          TIME,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS reminders_day_idx ON reminders (day);
+
+-- A routine is either a recurring task or a recurring reminder (with an optional time).
+-- Recurring reminders show with the day's reminders and never count as tasks.
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS item TEXT NOT NULL DEFAULT 'task' CHECK (item IN ('task', 'reminder'));
+ALTER TABLE routines ADD COLUMN IF NOT EXISTS at TIME;

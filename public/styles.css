@@ -43,6 +43,8 @@
   --text-routine: #36618a;
   --text-specific: #5a4691;
   --text-adhoc: #8a5a0b;
+  --reminder-bg: #e6eef6;
+  --reminder-ink: #2f4f6e;
 
   --radius: 10px;
   --shadow: 0 1px 0 rgba(45, 56, 67, 0.06);
@@ -91,6 +93,8 @@
   --text-routine: #1f6a3e;
   --text-specific: #8a5f0c;
   --text-adhoc: #b02e22;
+  --reminder-bg: #fbefd2;
+  --reminder-ink: #6e4c0a;
 }
 
 * { box-sizing: border-box; }
@@ -193,9 +197,33 @@ h2 { font-size: 1rem; margin: 0 0 12px; font-weight: 650; }
 .task .del { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 2px; font-size: 1.1rem;
   line-height: 1; opacity: 0; }
 .task:hover .del, .task .del:focus-visible { opacity: 1; }
+@media (hover: none) { .task .del, .reminder .del { opacity: 0.7; } }
 .empty { color: var(--muted); font-size: 0.85rem; text-align: center; padding: 16px 4px; }
 
+/* Reminders: notes at the top of a day, not tasks (no checkbox, not counted) */
+.reminders { list-style: none; margin: 0; padding: 8px 8px 0; display: flex; flex-direction: column; gap: 4px; }
+.reminder { display: flex; align-items: flex-start; gap: 6px; padding: 6px 8px; border-radius: 8px;
+  background: var(--reminder-bg); color: var(--reminder-ink); font-size: 0.85rem; }
+.reminder .bell { font-size: 0.8rem; line-height: 1.45; flex: none; }
+.reminder .rtext { flex: 1; word-break: break-word; }
+.reminder .rtext b { font-weight: 650; white-space: nowrap; }
+.reminder .meta { display: block; font-size: 0.7rem; opacity: 0.75; margin-top: 1px; }
+.reminder .del { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px; font-size: 1.05rem;
+  line-height: 1; opacity: 0; }
+.reminder:hover .del, .reminder .del:focus-visible { opacity: 0.8; }
+.rem-count { margin-left: 6px; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+
 .add-form { padding: 8px; border-top: 1px dashed var(--line); }
+.rem-form { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-top: 0; border-top: 0; }
+.rem-form input[name="title"] { flex: 1 1 100%; min-width: 0; }
+/* Time picker and + only appear once you're adding a reminder */
+.add-form.rem-form input[name="time"] { display: none; width: auto; flex: 1; min-width: 0; padding: 5px 6px; font-size: 0.82rem;
+  color: var(--muted); border: 1px solid var(--line); background: #fff; }
+.rem-add { display: none; border: 0; background: var(--primary); color: #fff; cursor: pointer; font-size: 0.82rem; font-weight: 600;
+  line-height: 1; padding: 7px 10px; border-radius: 6px; }
+.rem-form:focus-within input[name="time"], .rem-form:has(input[name="title"]:not(:placeholder-shown)) input[name="time"] { display: block; }
+.rem-form:focus-within .rem-add, .rem-form:has(input[name="title"]:not(:placeholder-shown)) .rem-add { display: block; }
+.rem-add:hover { background: var(--primary-deep); }
 .add-form input {
   width: 100%; border: 1px solid transparent; background: transparent; padding: 7px 8px; border-radius: 8px; font-size: 0.9rem;
 }
@@ -276,6 +304,20 @@ h2 { font-size: 1rem; margin: 0 0 12px; font-weight: 650; }
 .rform .row { display: flex; gap: 8px; }
 .rform input[type="text"] { flex: 1; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; min-width: 0; }
 .rform input[type="text"]:focus { outline: none; border-color: var(--primary); }
+.rform input[type="time"] { padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); min-width: 0; }
+.rform .rtime { display: none; }
+.rform:has(input[name="item"][value="reminder"]:checked) .rtime { display: block; }
+.ritem .title .bell { font-size: 0.8rem; margin-right: 6px; }
+.ritem .title.reminder { color: var(--reminder-ink); }
+.ritem .title.reminder b { font-weight: 650; }
+.ritem:has(.title.reminder) { background: var(--reminder-bg); }
+.item-pick { display: inline-flex; align-self: flex-start; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.item-pick label { cursor: pointer; }
+.item-pick input { position: absolute; opacity: 0; pointer-events: none; }
+.item-pick span { display: inline-block; padding: 5px 12px; font-size: 0.82rem; background: var(--surface); }
+.item-pick label + label span { border-left: 1px solid var(--line); }
+.item-pick input:checked + span { background: var(--primary-soft); color: var(--primary-deep); font-weight: 650; }
+.item-pick input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: -2px; }
 .daypick { display: flex; gap: 4px; flex-wrap: wrap; }
 .daypick label { cursor: pointer; }
 .daypick input { position: absolute; opacity: 0; pointer-events: none; }

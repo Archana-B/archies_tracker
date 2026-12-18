@@ -3,6 +3,7 @@ import { renderMonth } from './views/month.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderRoutines } from './views/routines.js';
 import { esc } from './ui.js';
+import './reminders.js';
 
 const routes = {
   week: renderWeek,

@@ -22,4 +22,8 @@ export const api = {
   addAdhoc: (title, date) => req('POST', '/api/adhoc', { title, date }),
   updateAdhoc: (id, patch) => req('PATCH', `/api/adhoc/${id}`, patch),
   deleteAdhoc: (id) => req('DELETE', `/api/adhoc/${id}`),
+
+  addReminder: (title, date, time) => req('POST', '/api/reminders', { title, date, time }),
+  updateReminder: (id, patch) => req('PATCH', `/api/reminders/${id}`, patch),
+  deleteReminder: (id) => req('DELETE', `/api/reminders/${id}`),
 };

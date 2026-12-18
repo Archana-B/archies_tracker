@@ -34,7 +34,9 @@ export async function renderMonth(el, param) {
       d.total && d.done === d.total && 'full'].filter(Boolean).join(' ');
     return `
       <a class="${cls}" href="#/week/${mondayOf(d.date)}" title="Open week of ${d.date}">
-        <span class="num">${dayNum(d.date)}</span>
+        <span class="num">${dayNum(d.date)}${d.reminders.length
+          ? `<span class="rem-count" title="${d.reminders.length} reminder${d.reminders.length > 1 ? 's' : ''}">🔔${d.reminders.length > 1 ? d.reminders.length : ''}</span>`
+          : ''}</span>
         ${d.total && d.date <= today ? progressBar(d.done, d.total) : ''}
         <span class="count ${d.total ? '' : 'none'}">${countText(d, today)}</span>
       </a>`;
