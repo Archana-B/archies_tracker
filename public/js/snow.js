@@ -1,6 +1,6 @@
 // Gentle falling snow on a canvas behind the page content.
 // Turn it on or off with the ❄ button in the top bar (remembered per browser).
-// Stays off for people who ask their system for reduced motion.
+// Stays off for people who ask their system for reduced motion, and only runs in the Christmas theme.
 
 const canvas = document.getElementById('snow');
 const toggle = document.getElementById('snow-toggle');
@@ -89,4 +89,8 @@ toggle.addEventListener('click', () => {
 });
 window.addEventListener('resize', () => { if (running) resize(); });
 
-setSnow(!reduceMotion && readPref());
+const isChristmas = () => document.documentElement.dataset.theme === 'christmas';
+const wanted = () => isChristmas() && !reduceMotion && readPref();
+window.addEventListener('themechange', () => setSnow(wanted()));
+
+setSnow(wanted());

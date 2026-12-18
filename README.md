@@ -44,6 +44,15 @@ Routines appear from the day you add them. Deleting a routine removes it from to
 - **Dashboard** (`#/dashboard`): today, this week and this month completion; current and best streak (days with every task done); a 30-day daily chart; completion by task type and by routine.
 - **Routines** (`#/routines`): add, rename or remove recurring tasks.
 
+## Themes
+
+Pick a theme from the menu at the right of the top bar; your choice is remembered in the browser.
+
+- **Christmas** (default): pine green and berry red, fairy lights, candy-cane stripes and falling snow (toggle the snow with the ❄ button).
+- **Classic**: the original matte yellow and mild blue.
+
+Each task type has its own text colour in both themes. All colours are tokens at the top of `public/styles.css`, one block per theme, so adding a theme means adding one block plus an entry in `public/js/theme.js`.
+
 ## Layout
 
 ```
@@ -54,5 +63,6 @@ server/
   schema.sql   Tables: routines, routine_checks, adhoc_tasks
 public/
   index.html, styles.css
-  js/          main.js (router), api.js, dates.js (shared with the server), ui.js, views/*
+  js/          main.js (router), api.js, dates.js (shared with the server), ui.js, theme.js, snow.js, views/*
+  img/         Christmas charms (SVG)
 ```

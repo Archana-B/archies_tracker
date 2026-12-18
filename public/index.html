@@ -4,6 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Archie's Tracker</title>
+  <script>
+    // Apply the saved theme before anything paints (see js/theme.js).
+    try { var t = localStorage.getItem('theme'); } catch (e) {}
+    document.documentElement.dataset.theme = t === 'classic' || t === 'christmas' ? t : 'christmas';
+  </script>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -26,11 +31,16 @@
       <a href="#/month" data-nav="month">Month</a>
       <a href="#/dashboard" data-nav="dashboard">Dashboard</a>
       <a href="#/routines" data-nav="routines">Routines</a>
+      <label class="theme-pick" title="Theme">
+        <span class="visually-hidden">Theme</span>
+        <select id="theme-select"></select>
+      </label>
       <button id="snow-toggle" class="snow-toggle" type="button" aria-pressed="false" aria-label="Falling snow">❄</button>
     </nav>
   </header>
   <main id="view" class="view" aria-live="polite"></main>
   <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="/js/theme.js"></script>
   <script type="module" src="/js/snow.js"></script>
   <script type="module" src="/js/main.js"></script>
 </body>
